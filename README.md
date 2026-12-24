@@ -93,7 +93,7 @@ There is no framework and no build step. The only runtime dependencies are `requ
 ## Quick start
 
 ```bash
-git clone https://github.com/<you>/regime-radar && cd regime-radar
+git clone https://github.com/jamil582/regime-radar && cd regime-radar
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
