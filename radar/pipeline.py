@@ -13,6 +13,7 @@ import numpy as np
 
 from . import briefing as briefing_mod
 from . import risk_drift as drift_mod
+from .agent import SUGGESTIONS
 from .cohere_api import get_client
 from .config import CACHE_DIR, DATA_DIR, settings
 from .enrich import enrich_headlines
@@ -342,6 +343,7 @@ class Radar:
             "filing_tickers": self.filing_tickers(),
             "index_stats": [self.news.stats(), self.filings.stats()],
             "status": self.status[-8:],
+            "suggestions": SUGGESTIONS,
         }
 
 

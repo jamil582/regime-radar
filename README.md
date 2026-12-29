@@ -4,6 +4,8 @@
 
 Markets in autumn 2026 are being driven by a few large forces at once. The Fed started hiking again in September (to 3.75–4.00%). The 10-year Treasury yield is at its highest level since 2007. Brent is above $100 on U.S.–Iran tensions, gold is above $4,000, and AI infrastructure is being financed with record funding rounds and chip-leasing deals. Regime Radar tracks how news flow and corporate risk disclosures line up with each of those forces. It scores, cites and explains everything it shows, and it shows you which model call produced each piece.
 
+**[Open the hosted demo](https://jamil582.github.io/regime-radar/)** (no key needed). It is a static copy of the offline demo mode, with mock models standing in for Cohere's, so it shows the interface and data flow rather than real model output. To see the real models, [run it with your own key](#quick-start).
+
 ![Regime Radar dashboard](docs/dashboard-dark.png)
 
 ---
@@ -84,7 +86,7 @@ radar/
   mock_cohere.py    deterministic offline stand-in that returns the real v2 response shapes
   sources/          RSS, Yahoo chart and SEC EDGAR fetchers
 web/                vanilla JS dashboard with hand-written SVG charts and light/dark themes
-scripts/            retrieval eval
+scripts/            retrieval eval, static export of the demo
 tests/              offline unit and integration tests
 ```
 
@@ -102,6 +104,8 @@ python -m radar.server      # open http://127.0.0.1:8787
 ```
 
 **No key?** Run `python -m radar.server --demo`. Demo mode runs fully offline on a bundled snapshot of early-October 2026 headlines, with deterministic mock models. In that mode, prices are clearly labeled synthetic series and the 10-K examples come from fictional companies. Every UI path works, but the text is template-generated rather than written by Command A+.
+
+**Export the demo as a static site:** `python -m scripts.export_static --out _site` runs demo mode once and saves every response the page needs. GitHub Actions does this on each push to `main` and publishes the result to GitHub Pages. The questions and searches are limited to prepared examples there, because no server is running.
 
 **Run the tests and the eval:**
 

@@ -3,12 +3,13 @@
 
 const $ = (s) => document.querySelector(s);
 const state = { snap: null, themeFilter: null, sources: {}, history: [] };
-const api = async (path, opts) => {
+// The hosted demo (scripts/export_static.py) swaps in pre-computed responses via static-api.js.
+const api = window.RADAR_STATIC_API || (async (path, opts) => {
   const r = await fetch(path, opts);
   const j = await r.json();
   if (!r.ok || j.error) throw new Error(j.error || r.statusText);
   return j;
-};
+});
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtPct = (v) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`);
 const sv = (n) => `var(--series-${n})`;
@@ -229,15 +230,8 @@ async function loadBriefing(force) {
   } catch (e) { $("#briefing").innerHTML = `<div class="skeleton">Briefing failed: ${esc(e.message)}</div>`; }
 }
 
-const SUGGESTIONS = [
-  "Which watchlist names are most exposed to 10-year yields above 5%?",
-  "Is the oil spike showing up in corporate risk disclosures?",
-  "Who is financing the AI build-out, and what could go wrong?",
-  "Compare XOM and SPY over the last 3 months",
-  "What new risks did NWND add this year?",
-];
-function renderSuggestions() {
-  $("#suggest").innerHTML = SUGGESTIONS.map((q) => `<button type="button">${esc(q)}</button>`).join("");
+function renderSuggestions(questions) {
+  $("#suggest").innerHTML = questions.map((q) => `<button type="button">${esc(q)}</button>`).join("");
   $("#suggest").querySelectorAll("button").forEach((b) => b.onclick = () => { $("#ask-input").value = b.textContent; ask(); });
 }
 async function ask() {
@@ -319,8 +313,8 @@ async function loadSnapshot() {
   return s;
 }
 async function boot() {
-  renderSuggestions();
   let s = await loadSnapshot();
+  renderSuggestions(s.suggestions);
   while (!s.last_refresh) { await new Promise((r) => setTimeout(r, 1500)); s = await loadSnapshot(); }
   loadBriefing(false);
   loadDrift($("#drift-ticker").value);

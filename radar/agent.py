@@ -14,6 +14,15 @@ from .grounding import normalise_citations, tool_document
 
 MAX_STEPS = 6
 
+# Example questions shown as buttons under the question box (and pre-answered in the hosted demo).
+SUGGESTIONS = [
+    "Which watchlist names are most exposed to 10-year yields above 5%?",
+    "Is the oil spike showing up in corporate risk disclosures?",
+    "Who is financing the AI build-out, and what could go wrong?",
+    "Compare XOM and SPY over the last 3 months",
+    "What new risks did NWND add this year?",
+]
+
 SYSTEM = (
     "You are the research desk for a cross-asset portfolio manager in October 2026. "
     "Use the tools to gather evidence before answering; prefer several targeted searches over one vague one. "

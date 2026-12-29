@@ -134,5 +134,23 @@ class PipelineTests(unittest.TestCase):
         json.dumps(self.radar.snapshot(), default=float)
 
 
+class StaticExportTests(unittest.TestCase):
+    def test_export_covers_every_prepared_example(self):
+        import tempfile
+        from pathlib import Path
+
+        from scripts.export_static import SEARCHES, export
+
+        with tempfile.TemporaryDirectory() as d:
+            export(Path(d))
+            data = json.loads((Path(d) / "demo-data.json").read_text())
+            html = (Path(d) / "index.html").read_text()
+        self.assertEqual(data["snapshot"]["mode"], "demo")
+        self.assertEqual(set(data["ask"]), set(data["snapshot"]["suggestions"]))
+        self.assertEqual(set(data["search"]), set(SEARCHES))
+        self.assertEqual(set(data["drift"]), set(data["snapshot"]["filing_tickers"]))
+        self.assertLess(html.index("static-api.js"), html.index("app.js"))
+
+
 if __name__ == "__main__":
     unittest.main()
