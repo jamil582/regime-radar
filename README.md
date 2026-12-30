@@ -48,6 +48,23 @@ Documents are embedded as `search_document`. Queries and theme descriptions are 
 **5. Every claim can be traced to a source.**
 Citations are character spans in the response. The UI highlights each span and opens the source document, or the raw tool output, when you click it.
 
+## Retrieval results
+
+`scripts/eval_retrieval.py` runs 12 hand-labelled queries against the 34 bundled headlines. These numbers are from a run against the live Cohere API on December 30, 2026:
+
+| Configuration | recall@5 | MRR | Bytes per document searched |
+|---|---|---|---|
+| **A.** Fast query → Fast documents, float32, 2048-d | 0.944 | 0.958 | 8,192 |
+| **B.** Fast → Fast, 256-bit binary shortlist of 16, then int8 rescoring | 0.944 | 0.958 | 32, then 2,048 for the shortlist |
+| **C.** Fast → Fast, 256-d float32 prefix only | 0.958 | 1.000 | 1,024 |
+| **D.** Fast query → Pro documents | 1.000 | 1.000 | 8,192 |
+| **E.** Pro query → Pro documents | 1.000 | 0.958 | 8,192 |
+
+- **Compression cost nothing measurable here.** The two-stage search (B) scored the same as full-precision search (A).
+- **Mixing Fast queries with Pro documents worked.** D found every relevant headline in the top 5, the same as using Pro for both (E).
+
+This is a small test. One query moving from rank 1 to rank 2 changes MRR by about 0.04, so it can't rank the configurations against each other, and C scoring above A is most likely noise. The dashboard uses the same two-stage method as B with a shortlist of 64, which would cover all 34 headlines, so the test uses 16 to make the first pass matter.
+
 ## Architecture
 
 ```mermaid

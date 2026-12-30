@@ -7,7 +7,8 @@ Uses the bundled snapshot plus hand-labelled queries. Run with a key for real nu
 
 Configurations compared (recall@5 and MRR):
   A  fast→fast, float32 2048-d brute force      (quality ceiling for Fast)
-  B  fast→fast, 256-bit binary shortlist → int8 rescoring   (what the dashboard runs)
+  B  fast→fast, 256-bit binary shortlist of 16 → int8 rescoring
+     (the dashboard's method; it shortlists 64, which would cover this whole 34-headline set)
   C  fast→fast, 256-d Matryoshka prefix only
   D  fast query → pro documents (shared embedding space)
   E  pro→pro, float32 2048-d
@@ -73,7 +74,7 @@ def main() -> None:
 
     rows = {
         "A fast float32 2048d": brute(q_fast, d_fast),
-        f"B fast binary{settings.coarse_dim}->int8 (dashboard)": two_stage,
+        f"B fast binary{settings.coarse_dim}->int8 (top 16)": two_stage,
         f"C fast prefix {settings.coarse_dim}d only": brute(pre_q, pre_d),
         "D fast query -> pro docs": brute(q_fast, d_pro),
         "E pro float32 2048d": brute(q_pro, d_pro),
