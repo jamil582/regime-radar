@@ -38,13 +38,16 @@ def build_briefing(client, radar, thinking_budget: int = 2048, per_theme: int = 
         f"- {t['name']} (heat {t['heat']:.1f}, avg sentiment {t['sentiment']:+.2f}, {t['count']} items)"
         for t in radar.theme_summary()
     )
-    body = client.chat(
-        [{"role": "user", "content": PROMPT.format(themes=theme_lines, tickers=", ".join(radar.watchlist))}],
+    request = dict(
+        messages=[{"role": "user", "content": PROMPT.format(themes=theme_lines, tickers=", ".join(radar.watchlist))}],
         documents=[as_document(d, radar.enrichment.get(d["id"])) for d in docs],
         thinking_budget=thinking_budget,
         temperature=0.2,
         feature="briefing (RAG + reasoning)",
     )
+    body = client.chat(**request)
+    if not normalise_citations(body):  # occasionally the model answers without citing anything
+        body = client.chat(**request)
     text = message_text(body)
     return {
         "markdown": text,

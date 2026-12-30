@@ -94,7 +94,9 @@ class CohereClient:
             t0 = time.perf_counter()
             resp = self.session.post(url, data=json.dumps(payload), timeout=self.timeout)
             latency = int((time.perf_counter() - t0) * 1000)
-            if resp.status_code in (429, 500, 502, 503, 504) and attempt < 4:
+            # The model occasionally returns 422 NO_..._GENERATED (an empty answer); a retry normally succeeds.
+            no_response = resp.status_code == 422 and "_GENERATED" in resp.text
+            if (resp.status_code in (429, 500, 502, 503, 504) or no_response) and attempt < 4:
                 retry_after = resp.headers.get("Retry-After")
                 time.sleep(float(retry_after) if retry_after else delay)
                 delay *= 2
@@ -152,16 +154,22 @@ class CohereClient:
         documents: list[dict[str, Any]] | None = None,
         tools: list[dict[str, Any]] | None = None,
         json_schema: dict[str, Any] | None = None,
-        thinking_budget: int | None = None,
+        thinking_budget: int = 256,
         temperature: float = 0.3,
         max_tokens: int | None = None,
         feature: str = "chat",
     ) -> dict[str, Any]:
-        """Call /v2/chat. Returns the raw response body (message, citations, usage...)."""
+        """Call /v2/chat. Returns the raw response body (message, citations, usage...).
+
+        Command A+ always reasons: it rejects thinking={"type": "disabled"}, and with a near-zero
+        budget its reasoning spills into the answer text. The default is small but enough for
+        extraction-style calls.
+        """
         payload: dict[str, Any] = {
             "model": model or settings.chat_model,
             "messages": messages,
             "temperature": temperature,
+            "thinking": {"type": "enabled", "token_budget": thinking_budget},
         }
         if documents:
             payload["documents"] = documents
@@ -169,11 +177,6 @@ class CohereClient:
             payload["tools"] = tools
         if json_schema:
             payload["response_format"] = {"type": "json_object", "json_schema": json_schema}
-        if thinking_budget is None:
-            # Extraction-style calls don't benefit from reasoning; keep them fast and cheap.
-            payload["thinking"] = {"type": "disabled"}
-        elif thinking_budget > 0:
-            payload["thinking"] = {"type": "enabled", "token_budget": thinking_budget}
         if max_tokens:
             payload["max_tokens"] = max_tokens
         return self._post("/v2/chat", payload, feature)

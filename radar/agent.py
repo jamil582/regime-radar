@@ -12,7 +12,7 @@ from typing import Any
 from .cohere_api import message_text, message_thinking
 from .grounding import normalise_citations, tool_document
 
-MAX_STEPS = 6
+MAX_STEPS = 8
 
 # Example questions shown as buttons under the question box (and pre-answered in the hosted demo).
 SUGGESTIONS = [
@@ -72,7 +72,8 @@ TOOLS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "theme_exposure",
-            "description": "How strongly a ticker's recent news flow maps onto each 2026 macro regime theme.",
+            "description": ("How closely a ticker's recent news matches each 2026 macro regime theme. Scores measure "
+                            "topic overlap versus the average headline, not whether the ticker gains or loses."),
             "parameters": {"type": "object", "properties": {"ticker": {"type": "string"}}, "required": ["ticker"]},
         },
     },
@@ -106,13 +107,17 @@ def _run_tool(radar, name: str, args: dict[str, Any]) -> Any:
 
 def ask(client, radar, question: str, history: list[dict[str, Any]] | None = None,
         thinking_budget: int = 1024) -> dict[str, Any]:
-    messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM}]
+    system = f"{SYSTEM} The user's watchlist is: {', '.join(radar.watchlist)}."
+    messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
     messages += history or []
     messages.append({"role": "user", "content": question})
     trace: list[dict[str, Any]] = []
     sources: dict[str, Any] = {}
 
     for step in range(MAX_STEPS):
+        if step == MAX_STEPS - 1:  # Command A+ doesn't support tool_choice, so ask in words
+            messages.append({"role": "user", "content": "Answer my question now from the evidence you already have. "
+                                                        "Do not call any more tools."})
         body = client.chat(messages, tools=TOOLS, thinking_budget=thinking_budget, temperature=0.2,
                            feature="agent (tool use)")
         msg = body.get("message") or {}
@@ -126,7 +131,15 @@ def ask(client, radar, question: str, history: list[dict[str, Any]] | None = Non
                 "sources": sources,
                 "steps": step + 1,
             }
-        messages.append({"role": "assistant", "tool_plan": msg.get("tool_plan", ""), "tool_calls": calls})
+        # Command A+ explains its plan in a thinking block and rejects `tool_plan` in the history;
+        # earlier Command models return (and accept) `tool_plan`.
+        plan = msg.get("tool_plan") or message_thinking(body)
+        turn = {"role": "assistant", "tool_calls": calls}
+        if msg.get("tool_plan"):
+            turn["tool_plan"] = msg["tool_plan"]
+        elif msg.get("content"):
+            turn["content"] = msg["content"]
+        messages.append(turn)
         for call in calls:
             fn = call["function"]["name"]
             try:
@@ -137,7 +150,7 @@ def ask(client, radar, question: str, history: list[dict[str, Any]] | None = Non
                 result = _run_tool(radar, fn, args)
             except Exception as exc:  # surface tool errors to the model instead of crashing
                 result = {"error": str(exc)}
-            trace.append({"step": step + 1, "plan": msg.get("tool_plan", ""), "tool": fn, "args": args,
+            trace.append({"step": step + 1, "plan": plan, "tool": fn, "args": args,
                           "result_preview": json.dumps(result, default=str)[:400]})
             content = []
             if isinstance(result, list):

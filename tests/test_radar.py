@@ -134,6 +134,40 @@ class PipelineTests(unittest.TestCase):
         json.dumps(self.radar.snapshot(), default=float)
 
 
+class CommandAPlusRequestTests(unittest.TestCase):
+    """Command A+ rejects disabled thinking, and `tool_plan` in the message history."""
+
+    def test_thinking_is_always_enabled(self):
+        from radar.cohere_api import CohereClient
+
+        client, sent = CohereClient(api_key="x"), []
+        client._post = lambda path, payload, feature, items=0: sent.append(payload) or {}
+        client.chat([{"role": "user", "content": "hi"}])
+        self.assertEqual(sent[0]["thinking"]["type"], "enabled")
+
+    def test_agent_history_keeps_thinking_instead_of_tool_plan(self):
+        thinking = [{"type": "thinking", "thinking": "Check the filings."}]
+        call = {"id": "1", "type": "function",
+                "function": {"name": "risk_factor_changes", "arguments": '{"ticker": "NWND"}'}}
+        replies = [{"message": {"content": thinking, "tool_calls": [call]}},
+                   {"message": {"content": [{"type": "text", "text": "Done"}]}}]
+        histories = []
+
+        class Client:
+            def chat(self, messages, **kw):
+                histories.append(list(messages))
+                return replies[len(histories) - 1]
+
+        radar = Radar()
+        radar.refresh()
+        out = agent.ask(Client(), radar, "What changed at NWND?")
+        turn = next(m for m in histories[1] if m["role"] == "assistant")
+        self.assertNotIn("tool_plan", turn)
+        self.assertEqual(turn["content"], thinking)
+        self.assertEqual(out["trace"][0]["plan"], "Check the filings.")
+        self.assertEqual(out["answer"], "Done")
+
+
 class StaticExportTests(unittest.TestCase):
     def test_export_covers_every_prepared_example(self):
         import tempfile

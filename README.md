@@ -40,7 +40,7 @@ Documents are embedded as `search_document`. Queries and theme descriptions are 
 
 | Call | `thinking` | Other features |
 |---|---|---|
-| Headline enrichment | disabled (fast, cheap) | `response_format` JSON Schema, temperature 0 |
+| Headline enrichment | `token_budget: 256` (fast, cheap) | `response_format` JSON Schema, temperature 0 |
 | Briefing | `token_budget: 2048` | `documents`, citations |
 | Agent | `token_budget: 1024` | `tools`, multi-step loop, tool results returned as cited documents |
 | Risk-drift summary | `token_budget: 512` | `documents`, citations |
