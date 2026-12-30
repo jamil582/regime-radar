@@ -126,7 +126,7 @@ document.addEventListener("mouseout", (e) => { if (e.target.closest("[data-tip]"
 function renderHeader(s) {
   const m = s.models;
   $("#model-chips").innerHTML =
-    `<span class="chip mode ${s.mode}">${s.mode === "demo" ? "OFFLINE DEMO" : "LIVE"}</span>` +
+    `<span class="chip mode ${s.mode}">${s.recorded ? "RECORDED DEMO" : s.mode === "demo" ? "OFFLINE DEMO" : "LIVE"}</span>` +
     `<span class="chip">news index <b>${esc(m.embed_fast)}</b></span>` +
     `<span class="chip">filings index <b>${esc(m.embed_pro)}</b></span>` +
     `<span class="chip">reasoning <b>${esc(m.chat)}</b></span>`;
@@ -136,7 +136,7 @@ function renderHeader(s) {
 function renderTiles(s) {
   const demo = s.mode === "demo";
   $("#price-note").innerHTML = demo
-    ? `<div class="banner">Offline demo: price series are <b>synthetic random walks indexed to 100</b>, not market data. Add a Cohere key and run without <code>--demo</code> to load real prices.</div>` : "";
+    ? `<div class="banner">These prices are <b>synthetic random walks indexed to 100</b>, not market data. Add a Cohere key and run without <code>--demo</code> to load real prices.</div>` : "";
   $("#tiles").innerHTML = s.tiles.map((t) => {
     if (t.error) return `<div class="tile"><div class="tk">${esc(t.ticker)}</div><div class="muted small">${esc(t.error)}</div></div>`;
     const up = (t.chg_1m_pct ?? 0) >= 0;

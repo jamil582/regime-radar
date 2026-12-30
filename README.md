@@ -4,7 +4,7 @@
 
 Markets in autumn 2026 are being driven by a few large forces at once. The Fed started hiking again in September (to 3.75–4.00%). The 10-year Treasury yield is at its highest level since 2007. Brent is above $100 on U.S.–Iran tensions, gold is above $4,000, and AI infrastructure is being financed with record funding rounds and chip-leasing deals. Regime Radar tracks how news flow and corporate risk disclosures line up with each of those forces. It scores, cites and explains everything it shows, and it shows you which model call produced each piece.
 
-**[Open the hosted demo](https://jamil582.github.io/regime-radar/)** (no key needed). It is a static copy of the offline demo mode, with mock models standing in for Cohere's, so it shows the interface and data flow rather than real model output. To see the real models, [run it with your own key](#quick-start).
+**[Open the hosted demo](https://jamil582.github.io/regime-radar/)** (no key needed). It shows saved, unedited responses from Command A+ and Embed 5 on the bundled sample data: a fixed set of autumn 2026 headlines, synthetic prices and fictional 10-K companies. To ask your own questions, [run it with your own key](#quick-start).
 
 ![Regime Radar dashboard](docs/dashboard-dark.png)
 
@@ -122,7 +122,7 @@ python -m radar.server      # open http://127.0.0.1:8787
 
 **No key?** Run `python -m radar.server --demo`. Demo mode runs fully offline on a bundled snapshot of early-October 2026 headlines, with deterministic mock models. In that mode, prices are clearly labeled synthetic series and the 10-K examples come from fictional companies. Every UI path works, but the text is template-generated rather than written by Command A+.
 
-**Export the demo as a static site:** `python -m scripts.export_static --out _site` runs demo mode once and saves every response the page needs. GitHub Actions does this on each push to `main` and publishes the result to GitHub Pages. The questions and searches are limited to prepared examples there, because no server is running.
+**Update the hosted demo:** `python -m scripts.export_static --record` runs the app once on the sample data with the real models (it needs `COHERE_API_KEY`) and saves every response the page needs in `data/recorded_demo.json`. Commit that file. On each push to `main`, GitHub Actions builds the static page from it and publishes it to GitHub Pages. The questions and searches there are limited to prepared examples, because no server is running.
 
 **Run the tests and the eval:**
 

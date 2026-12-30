@@ -173,16 +173,17 @@ class StaticExportTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from scripts.export_static import SEARCHES, export
+        from scripts.export_static import SEARCHES, build_payload, export
 
         with tempfile.TemporaryDirectory() as d:
             export(Path(d))
             data = json.loads((Path(d) / "demo-data.json").read_text())
             html = (Path(d) / "index.html").read_text()
-        self.assertEqual(data["snapshot"]["mode"], "demo")
-        self.assertEqual(set(data["ask"]), set(data["snapshot"]["suggestions"]))
-        self.assertEqual(set(data["search"]), set(SEARCHES))
-        self.assertEqual(set(data["drift"]), set(data["snapshot"]["filing_tickers"]))
+        for payload in (data, build_payload()):  # the committed recording, and a fresh mock run
+            self.assertEqual(payload["snapshot"]["mode"], "demo")
+            self.assertEqual(set(payload["ask"]), set(agent.SUGGESTIONS))
+            self.assertEqual(set(payload["search"]), set(SEARCHES))
+            self.assertEqual(set(payload["drift"]), set(payload["snapshot"]["filing_tickers"]))
         self.assertLess(html.index("static-api.js"), html.index("app.js"))
 
 
