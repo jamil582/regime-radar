@@ -134,5 +134,58 @@ class PipelineTests(unittest.TestCase):
         json.dumps(self.radar.snapshot(), default=float)
 
 
+class CommandAPlusRequestTests(unittest.TestCase):
+    """Command A+ rejects disabled thinking, and `tool_plan` in the message history."""
+
+    def test_thinking_is_always_enabled(self):
+        from radar.cohere_api import CohereClient
+
+        client, sent = CohereClient(api_key="x"), []
+        client._post = lambda path, payload, feature, items=0: sent.append(payload) or {}
+        client.chat([{"role": "user", "content": "hi"}])
+        self.assertEqual(sent[0]["thinking"]["type"], "enabled")
+
+    def test_agent_history_keeps_thinking_instead_of_tool_plan(self):
+        thinking = [{"type": "thinking", "thinking": "Check the filings."}]
+        call = {"id": "1", "type": "function",
+                "function": {"name": "risk_factor_changes", "arguments": '{"ticker": "NWND"}'}}
+        replies = [{"message": {"content": thinking, "tool_calls": [call]}},
+                   {"message": {"content": [{"type": "text", "text": "Done"}]}}]
+        histories = []
+
+        class Client:
+            def chat(self, messages, **kw):
+                histories.append(list(messages))
+                return replies[len(histories) - 1]
+
+        radar = Radar()
+        radar.refresh()
+        out = agent.ask(Client(), radar, "What changed at NWND?")
+        turn = next(m for m in histories[1] if m["role"] == "assistant")
+        self.assertNotIn("tool_plan", turn)
+        self.assertEqual(turn["content"], thinking)
+        self.assertEqual(out["trace"][0]["plan"], "Check the filings.")
+        self.assertEqual(out["answer"], "Done")
+
+
+class StaticExportTests(unittest.TestCase):
+    def test_export_covers_every_prepared_example(self):
+        import tempfile
+        from pathlib import Path
+
+        from scripts.export_static import SEARCHES, build_payload, export
+
+        with tempfile.TemporaryDirectory() as d:
+            export(Path(d))
+            data = json.loads((Path(d) / "demo-data.json").read_text())
+            html = (Path(d) / "index.html").read_text()
+        for payload in (data, build_payload()):  # the committed recording, and a fresh mock run
+            self.assertEqual(payload["snapshot"]["mode"], "demo")
+            self.assertEqual(set(payload["ask"]), set(agent.SUGGESTIONS))
+            self.assertEqual(set(payload["search"]), set(SEARCHES))
+            self.assertEqual(set(payload["drift"]), set(payload["snapshot"]["filing_tickers"]))
+        self.assertLess(html.index("static-api.js"), html.index("app.js"))
+
+
 if __name__ == "__main__":
     unittest.main()

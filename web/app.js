@@ -3,12 +3,13 @@
 
 const $ = (s) => document.querySelector(s);
 const state = { snap: null, themeFilter: null, sources: {}, history: [] };
-const api = async (path, opts) => {
+// The hosted demo (scripts/export_static.py) swaps in pre-computed responses via static-api.js.
+const api = window.RADAR_STATIC_API || (async (path, opts) => {
   const r = await fetch(path, opts);
   const j = await r.json();
   if (!r.ok || j.error) throw new Error(j.error || r.statusText);
   return j;
-};
+});
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtPct = (v) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`);
 const sv = (n) => `var(--series-${n})`;
@@ -125,7 +126,7 @@ document.addEventListener("mouseout", (e) => { if (e.target.closest("[data-tip]"
 function renderHeader(s) {
   const m = s.models;
   $("#model-chips").innerHTML =
-    `<span class="chip mode ${s.mode}">${s.mode === "demo" ? "OFFLINE DEMO" : "LIVE"}</span>` +
+    `<span class="chip mode ${s.mode}">${s.recorded ? "RECORDED DEMO" : s.mode === "demo" ? "OFFLINE DEMO" : "LIVE"}</span>` +
     `<span class="chip">news index <b>${esc(m.embed_fast)}</b></span>` +
     `<span class="chip">filings index <b>${esc(m.embed_pro)}</b></span>` +
     `<span class="chip">reasoning <b>${esc(m.chat)}</b></span>`;
@@ -135,7 +136,7 @@ function renderHeader(s) {
 function renderTiles(s) {
   const demo = s.mode === "demo";
   $("#price-note").innerHTML = demo
-    ? `<div class="banner">Offline demo: price series are <b>synthetic random walks indexed to 100</b>, not market data. Add a Cohere key and run without <code>--demo</code> to load real prices.</div>` : "";
+    ? `<div class="banner">These prices are <b>synthetic random walks indexed to 100</b>, not market data. Add a Cohere key and run without <code>--demo</code> to load real prices.</div>` : "";
   $("#tiles").innerHTML = s.tiles.map((t) => {
     if (t.error) return `<div class="tile"><div class="tk">${esc(t.ticker)}</div><div class="muted small">${esc(t.error)}</div></div>`;
     const up = (t.chg_1m_pct ?? 0) >= 0;
@@ -229,15 +230,8 @@ async function loadBriefing(force) {
   } catch (e) { $("#briefing").innerHTML = `<div class="skeleton">Briefing failed: ${esc(e.message)}</div>`; }
 }
 
-const SUGGESTIONS = [
-  "Which watchlist names are most exposed to 10-year yields above 5%?",
-  "Is the oil spike showing up in corporate risk disclosures?",
-  "Who is financing the AI build-out, and what could go wrong?",
-  "Compare XOM and SPY over the last 3 months",
-  "What new risks did NWND add this year?",
-];
-function renderSuggestions() {
-  $("#suggest").innerHTML = SUGGESTIONS.map((q) => `<button type="button">${esc(q)}</button>`).join("");
+function renderSuggestions(questions) {
+  $("#suggest").innerHTML = questions.map((q) => `<button type="button">${esc(q)}</button>`).join("");
   $("#suggest").querySelectorAll("button").forEach((b) => b.onclick = () => { $("#ask-input").value = b.textContent; ask(); });
 }
 async function ask() {
@@ -319,8 +313,8 @@ async function loadSnapshot() {
   return s;
 }
 async function boot() {
-  renderSuggestions();
   let s = await loadSnapshot();
+  renderSuggestions(s.suggestions);
   while (!s.last_refresh) { await new Promise((r) => setTimeout(r, 1500)); s = await loadSnapshot(); }
   loadBriefing(false);
   loadDrift($("#drift-ticker").value);

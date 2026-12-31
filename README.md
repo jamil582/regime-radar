@@ -4,6 +4,8 @@
 
 Markets in autumn 2026 are being driven by a few large forces at once. The Fed started hiking again in September (to 3.75–4.00%). The 10-year Treasury yield is at its highest level since 2007. Brent is above $100 on U.S.–Iran tensions, gold is above $4,000, and AI infrastructure is being financed with record funding rounds and chip-leasing deals. Regime Radar tracks how news flow and corporate risk disclosures line up with each of those forces. It scores, cites and explains everything it shows, and it shows you which model call produced each piece.
 
+**[Open the hosted demo](https://jamil582.github.io/regime-radar/)** (no key needed). It shows saved, unedited responses from Command A+ and Embed 5 on the bundled sample data: a fixed set of autumn 2026 headlines, synthetic prices and fictional 10-K companies. To ask your own questions, [run it with your own key](#quick-start).
+
 ![Regime Radar dashboard](docs/dashboard-dark.png)
 
 ---
@@ -38,13 +40,30 @@ Documents are embedded as `search_document`. Queries and theme descriptions are 
 
 | Call | `thinking` | Other features |
 |---|---|---|
-| Headline enrichment | disabled (fast, cheap) | `response_format` JSON Schema, temperature 0 |
+| Headline enrichment | `token_budget: 256` (fast, cheap) | `response_format` JSON Schema, temperature 0 |
 | Briefing | `token_budget: 2048` | `documents`, citations |
 | Agent | `token_budget: 1024` | `tools`, multi-step loop, tool results returned as cited documents |
 | Risk-drift summary | `token_budget: 512` | `documents`, citations |
 
 **5. Every claim can be traced to a source.**
 Citations are character spans in the response. The UI highlights each span and opens the source document, or the raw tool output, when you click it.
+
+## Retrieval results
+
+`scripts/eval_retrieval.py` runs 12 hand-labelled queries against the 34 bundled headlines. These numbers are from a run against the live Cohere API on December 30, 2026:
+
+| Configuration | recall@5 | MRR | Bytes per document searched |
+|---|---|---|---|
+| **A.** Fast query → Fast documents, float32, 2048-d | 0.944 | 0.958 | 8,192 |
+| **B.** Fast → Fast, 256-bit binary shortlist of 16, then int8 rescoring | 0.944 | 0.958 | 32, then 2,048 for the shortlist |
+| **C.** Fast → Fast, 256-d float32 prefix only | 0.958 | 1.000 | 1,024 |
+| **D.** Fast query → Pro documents | 1.000 | 1.000 | 8,192 |
+| **E.** Pro query → Pro documents | 1.000 | 0.958 | 8,192 |
+
+- **Compression cost nothing measurable here.** The two-stage search (B) scored the same as full-precision search (A).
+- **Mixing Fast queries with Pro documents worked.** D found every relevant headline in the top 5, the same as using Pro for both (E).
+
+This is a small test. One query moving from rank 1 to rank 2 changes MRR by about 0.04, so it can't rank the configurations against each other, and C scoring above A is most likely noise. The dashboard uses the same two-stage method as B with a shortlist of 64, which would cover all 34 headlines, so the test uses 16 to make the first pass matter.
 
 ## Architecture
 
@@ -84,7 +103,7 @@ radar/
   mock_cohere.py    deterministic offline stand-in that returns the real v2 response shapes
   sources/          RSS, Yahoo chart and SEC EDGAR fetchers
 web/                vanilla JS dashboard with hand-written SVG charts and light/dark themes
-scripts/            retrieval eval
+scripts/            retrieval eval, static export of the demo
 tests/              offline unit and integration tests
 ```
 
@@ -102,6 +121,8 @@ python -m radar.server      # open http://127.0.0.1:8787
 ```
 
 **No key?** Run `python -m radar.server --demo`. Demo mode runs fully offline on a bundled snapshot of early-October 2026 headlines, with deterministic mock models. In that mode, prices are clearly labeled synthetic series and the 10-K examples come from fictional companies. Every UI path works, but the text is template-generated rather than written by Command A+.
+
+**Update the hosted demo:** `python -m scripts.export_static --record` runs the app once on the sample data with the real models (it needs `COHERE_API_KEY`) and saves every response the page needs in `data/recorded_demo.json`. Commit that file. On each push to `main`, GitHub Actions builds the static page from it and publishes it to GitHub Pages. The questions and searches there are limited to prepared examples, because no server is running.
 
 **Run the tests and the eval:**
 
